@@ -1,0 +1,29 @@
+[project]
+name = "cozy-trivia"
+version = "1.0.0"
+description = "A calm trivia pastime, written in Python with Flet."
+requires-python = ">=3.10"
+dependencies = [
+  "flet==1.1.3",
+  "certifi",
+]
+
+[tool.flet]
+org = "com.cozytrivia"
+product = "Cozy Trivia"
+company = "Cozy Trivia"
+copyright = "Copyright (C) 2026"
+# Fills the space around src/assets/icon.png when Android crops it to a circle or squircle
+icon_background = "#C47A55"
+
+[tool.flet.splash]
+# Warm oatmeal launch screen, matching the app (the app is light-only, so dark matches too)
+color = "#F7EFE3"
+dark_color = "#F7EFE3"
+
+[tool.flet.app]
+path = "src"
+
+[tool.flet.android]
+# The app needs to reach the-trivia-api.com
+permission."android.permission.INTERNET" = true

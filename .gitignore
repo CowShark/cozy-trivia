@@ -1,0 +1,12 @@
+.venv/
+build/
+build.log
+__pycache__/
+.flet/
+.appdata/
+.claude/settings.local.json
+*.tmp
+# The Trivia API's own API description, kept locally for reference only
+openapi.json
+# Local notes, not published
+session-log.html
