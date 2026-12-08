@@ -2,7 +2,10 @@
 
 import json
 import os
+import threading
 from pathlib import Path
+
+_save_lock = threading.Lock()
 
 CATEGORIES = {
     "general_knowledge": "General Knowledge",
@@ -59,9 +62,12 @@ class Store:
         self.seen = {k: v for k, v in data.get("seen", {}).items() if isinstance(v, list)}
 
     def save(self):
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"settings": self.settings, "seen": self.seen}), encoding="utf-8")
-        os.replace(tmp, self.path)
+        # One save at a time: questions can be marked seen from a background thread.
+        with _save_lock:
+            data = json.dumps({"settings": self.settings, "seen": dict(self.seen)})
+            tmp = self.path.with_name(f"{self.path.stem}.{os.getpid()}.{threading.get_ident()}.tmp")
+            tmp.write_text(data, encoding="utf-8")
+            os.replace(tmp, self.path)
 
     def mark_seen(self, question_id: str, category: str, difficulty: str):
         self.seen[question_id] = [category, difficulty]

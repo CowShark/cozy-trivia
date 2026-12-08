@@ -8,6 +8,7 @@ that were already seen are thrown away.
 import json
 import random
 import ssl
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -20,6 +21,8 @@ from storage import DIFFICULTIES, Store
 BASE_URL = "https://the-trivia-api.com/v2"
 BATCH_SIZE = 50          # the free API's maximum per request
 MAX_EMPTY_FETCHES = 12   # give up after this many batches with nothing new in a row
+LOW_WATER = 10           # start fetching more in the background below this many ready
+TOP_UP_TO = 20           # ...and aim to have at least this many ready
 
 try:
     import certifi
@@ -90,6 +93,7 @@ class QuestionSource:
         self.family_friendly = family_friendly
         self.buffer: deque[Question] = deque()
         self._total: int | None = None
+        self._lock = threading.Lock()  # one fetch at a time
 
     def _params(self) -> dict:
         p = {
@@ -143,10 +147,37 @@ class QuestionSource:
                     raise OutOfQuestions()
                 time.sleep(0.3)
 
+    def matches(self, categories: list[str], difficulty: str, family_friendly: bool) -> bool:
+        """True if this source was made for the same settings, so its buffer can be reused."""
+        diffs = DIFFICULTIES if difficulty == "mixed" else [difficulty]
+        return (self.categories, self.difficulties, self.family_friendly) == (
+            list(categories), diffs, family_friendly
+        )
+
+    def ready(self) -> bool:
+        """True if a question can be handed out right away, with no network wait."""
+        return bool(self.buffer)
+
+    def top_up(self):
+        """Blocking, meant for a background thread: fetch more once the buffer runs low.
+
+        Problems are ignored here; if they persist, next() will hit and report them.
+        """
+        if len(self.buffer) >= LOW_WATER or not self._lock.acquire(blocking=False):
+            return  # plenty left, or a fetch is already under way
+        try:
+            self._refill(want=TOP_UP_TO)
+        except (TriviaError, OutOfQuestions):
+            pass
+        finally:
+            self._lock.release()
+
     def next(self) -> Question:
         """Blocking: returns the next unseen question and records it as seen."""
         if not self.buffer:
-            self._refill(want=10)
+            with self._lock:  # waits for a background top-up if one is running
+                if not self.buffer:
+                    self._refill(want=10)
         q = self.buffer.popleft()
         self.store.mark_seen(q.id, q.category, q.difficulty)
         return q

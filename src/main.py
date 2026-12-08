@@ -140,7 +140,9 @@ class CozyTrivia:
         self.mode = mode or s["mode"]
         self.asked = 0
         self.score = 0
-        self.source = QuestionSource(self.store, s["categories"], s["difficulty"], s["family_friendly"])
+        # Keep the questions already fetched if the settings haven't changed.
+        if not (self.source and self.source.matches(s["categories"], s["difficulty"], s["family_friendly"])):
+            self.source = QuestionSource(self.store, s["categories"], s["difficulty"], s["family_friendly"])
         await self.next_question()
 
     def show_loading(self):
@@ -160,9 +162,13 @@ class CozyTrivia:
         if self.mode == "round" and self.asked >= self.s["round_length"]:
             self.show_results()
             return
-        self.show_loading()
+        source = self.source
         try:
-            q = await asyncio.to_thread(self.source.next)
+            if source.ready():
+                q = source.next()  # already fetched: no spinner, no wait
+            else:
+                self.show_loading()
+                q = await asyncio.to_thread(source.next)
         except OutOfQuestions:
             self.show_out_of_questions()
             return
@@ -173,6 +179,8 @@ class CozyTrivia:
         self.question = q
         self.answered = False
         self.show_question()
+        # Fetch more in the background while this question is on screen.
+        self.page.run_task(asyncio.to_thread, source.top_up)
 
     def top_bar(self):
         q = self.question
