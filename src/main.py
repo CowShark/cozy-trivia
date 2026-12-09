@@ -34,6 +34,9 @@ class CozyTrivia:
         page.title = "Cozy Trivia"
         page.padding = 0
         self.apply_theme()
+        # Keep the phone upright: the layout is made for portrait.
+        if page.platform.is_mobile():
+            page.run_task(page.set_allowed_device_orientations, [ft.DeviceOrientation.PORTRAIT_UP])
 
         # Android back button: the root view refuses to pop and asks us instead.
         root = page.views[0]
