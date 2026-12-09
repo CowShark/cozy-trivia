@@ -4,10 +4,11 @@ import asyncio
 
 import flet as ft
 
+from questions import QuestionSource
 from settings_page import show_settings
 from storage import CATEGORIES, Store
 from themes import C
-from trivia_api import OutOfQuestions, Question, QuestionSource, TriviaError
+from trivia_api import OutOfQuestions, Question, TriviaError
 from widgets import card, primary_button, quiet_button, text
 
 
@@ -141,8 +142,9 @@ class CozyTrivia:
         self.asked = 0
         self.score = 0
         # Keep the questions already fetched if the settings haven't changed.
-        if not (self.source and self.source.matches(s["categories"], s["difficulty"], s["family_friendly"])):
-            self.source = QuestionSource(self.store, s["categories"], s["difficulty"], s["family_friendly"])
+        wanted = (s["categories"], s["difficulty"], s["family_friendly"], s["use_opentdb"])
+        if not (self.source and self.source.matches(*wanted)):
+            self.source = QuestionSource(self.store, *wanted)
         await self.next_question()
 
     def show_loading(self):
@@ -180,7 +182,10 @@ class CozyTrivia:
         self.answered = False
         self.show_question()
         # Fetch more in the background while this question is on screen.
-        self.page.run_task(asyncio.to_thread, source.top_up)
+        try:
+            self.page.run_task(asyncio.to_thread, source.top_up)
+        except (AttributeError, RuntimeError):
+            pass  # the app is closing; nothing to fetch for
 
     def top_bar(self):
         q = self.question

@@ -28,6 +28,7 @@ DEFAULT_SETTINGS = {
     "categories": list(CATEGORIES),  # categories left switched on
     "round_length": 10,
     "family_friendly": True,
+    "use_opentdb": True,      # also draw questions from Open Trivia DB
     "theme": "oatmeal",       # colour theme, see THEMES in themes.py
 }
 
@@ -44,9 +45,13 @@ class Store:
     def __init__(self, path: Path | None = None):
         self.path = path or (_data_dir() / "cozy_trivia.json")
         self.settings = dict(DEFAULT_SETTINGS)
-        # question id -> [category, difficulty]; kept so we can tell how much of
-        # a filter's pool has been used up.
+        # question id -> [category, difficulty, wording fingerprint]; kept so we can tell
+        # how much of a filter's pool has been used up, and to catch the same question
+        # arriving from a second source. (Older entries have no fingerprint.)
         self.seen: dict[str, list[str]] = {}
+        self.seen_keys: set[str] = set()
+        # small bits of state for the question sources, e.g. Open Trivia DB's token
+        self.state: dict = {}
         self._load()
 
     def _load(self):
@@ -59,24 +64,31 @@ class Store:
             if key in saved:
                 self.settings[key] = saved[key]
         self.settings["categories"] = [c for c in self.settings["categories"] if c in CATEGORIES]
-        self.seen = {k: v for k, v in data.get("seen", {}).items() if isinstance(v, list)}
+        self.seen = {k: v for k, v in data.get("seen", {}).items() if isinstance(v, list) and len(v) >= 2}
+        self.seen_keys = {v[2] for v in self.seen.values() if len(v) >= 3}
+        self.state = data.get("state", {}) if isinstance(data.get("state"), dict) else {}
 
     def save(self):
         # One save at a time: questions can be marked seen from a background thread.
         with _save_lock:
-            data = json.dumps({"settings": self.settings, "seen": dict(self.seen)})
+            data = json.dumps({"settings": self.settings, "seen": dict(self.seen), "state": dict(self.state)})
             tmp = self.path.with_name(f"{self.path.stem}.{os.getpid()}.{threading.get_ident()}.tmp")
             tmp.write_text(data, encoding="utf-8")
             os.replace(tmp, self.path)
 
-    def mark_seen(self, question_id: str, category: str, difficulty: str):
-        self.seen[question_id] = [category, difficulty]
+    def mark_seen(self, question_id: str, category: str, difficulty: str, key: str):
+        self.seen[question_id] = [category, difficulty, key]
+        self.seen_keys.add(key)
         self.save()
 
-    def seen_matching(self, categories: list[str], difficulties: list[str]) -> int:
+    def seen_matching(self, categories: list[str], difficulties: list[str], owns=lambda qid: True) -> int:
+        """How many seen questions match these filters, counting only ids `owns` accepts."""
         cats, diffs = set(categories), set(difficulties)
-        return sum(1 for c, d in self.seen.values() if c in cats and d in diffs)
+        return sum(1 for qid, v in self.seen.items() if owns(qid) and v[0] in cats and v[1] in diffs)
 
     def forget_history(self):
         self.seen.clear()
+        self.seen_keys.clear()
+        # A fresh Open Trivia DB token, so it sends everything again too.
+        self.state.pop("opentdb_token", None)
         self.save()

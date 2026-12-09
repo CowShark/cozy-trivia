@@ -200,6 +200,20 @@ def show_settings(app):
                         label_text_style=ft.TextStyle(color=C.INK, size=14),
                         on_change=lambda e: set_setting("family_friendly", e.control.value),
                     ),
+                    ft.Switch(
+                        label="Include questions from Open Trivia DB",
+                        value=s["use_opentdb"],
+                        active_color=C.ACCENT,
+                        label_text_style=ft.TextStyle(color=C.INK, size=14),
+                        on_change=lambda e: set_setting("use_opentdb", e.control.value),
+                    ),
+                    text(
+                        "Adds about 5,000 more questions. They have no hints or explanations, "
+                        "and the family-friendly filter doesn't apply to them.",
+                        size=13,
+                        color=C.MUTED,
+                    ),
+                    ft.Container(height=4),
                     text(
                         (
                             f"You've seen {seen_count:,} question{'s' if seen_count != 1 else ''}. "
@@ -224,24 +238,30 @@ def show_settings(app):
             color=C.MUTED,
             spans=[
                 ft.TextSpan("Questions provided by "),
-                ft.TextSpan(
-                    "The Trivia API",
-                    url="https://the-trivia-api.com",
-                    style=ft.TextStyle(
-                        color=C.ACCENT,
-                        weight=ft.FontWeight.W_600,
-                        decoration=ft.TextDecoration.UNDERLINE,
-                    ),
-                ),
+                link_span("The Trivia API", "https://the-trivia-api.com"),
+                ft.TextSpan(" and "),
+                link_span("Open Trivia DB", "https://opentdb.com"),
+                ft.TextSpan(" ("),
+                link_span("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/"),
+                ft.TextSpan(")"),
             ],
         ),
     )
     update_start()
 
 
+def link_span(label, url):
+    return ft.TextSpan(
+        label,
+        url=url,
+        style=ft.TextStyle(color=C.ACCENT, weight=ft.FontWeight.W_600, decoration=ft.TextDecoration.UNDERLINE),
+    )
+
+
 def confirm_forget(app):
     def do_forget(e):
         app.store.forget_history()
+        app.source = None  # start fresh next time, without the old "used up" notes
         app.page.pop_dialog()
         app.show_home()
 

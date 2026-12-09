@@ -1,7 +1,7 @@
 # Cozy Trivia
 
 A calm trivia pastime for Android, written in Python with [Flet](https://flet.dev).
-Questions come from [The Trivia API](https://the-trivia-api.com) (free, no key needed).
+Questions come from [The Trivia API](https://the-trivia-api.com) and [Open Trivia DB](https://opentdb.com) (both free, no key needed).
 
 ## Features
 - Opens straight into **Endless** mode (no score, stop any time). **Round** mode offers 5, 10 or 20 questions with a score.
@@ -10,7 +10,8 @@ Questions come from [The Trivia API](https://the-trivia-api.com) (free, no key n
 - **No repeats.** Every question shown is recorded on the device, and seen questions are filtered out.
   When every question for your settings has been used, the app says so. "Forget my history" starts fresh.
 - Hints before answering and explanations after, when the API has them.
-- Family-friendly filter (on by default).
+- Family-friendly filter (on by default). It applies to The Trivia API; Open Trivia DB has no such filter.
+- Open Trivia DB can be switched off in settings. Its questions have no hints or explanations.
 - Eight color schemes, including two dark ones.
 - Android back button asks whether to quit or open settings; the menu key opens settings.
 
@@ -20,7 +21,9 @@ src/main.py           start-up, Android buttons, question and end screens
 src/settings_page.py  the settings page
 src/widgets.py        small UI building blocks shared by the screens
 src/themes.py         color schemes
-src/trivia_api.py     API client and the no-repeat question source
+src/questions.py      mixes the sources and makes sure no question repeats
+src/trivia_api.py     The Trivia API client, and the Question type
+src/opentdb.py        Open Trivia DB client and its category mapping
 src/storage.py        settings and seen-question history (JSON in the app's private storage)
 src/assets/icon.png   app icon, drawn by tools/make_icon.py
 pyproject.toml        Flet build settings (app name, package id, INTERNET permission)
@@ -51,4 +54,6 @@ adb install -r build\apk\cozy-trivia.apk
 ```
 
 ## Credits and license
-Questions are provided by [The Trivia API](https://the-trivia-api.com). The code is under the MIT License (see `LICENSE`).
+Questions are provided by [The Trivia API](https://the-trivia-api.com) and [Open Trivia DB](https://opentdb.com).
+Open Trivia DB questions are under the [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) licence.
+The code is under the MIT License (see `LICENSE`).
