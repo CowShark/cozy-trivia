@@ -17,9 +17,10 @@ copyright = "Copyright (C) 2026"
 icon_background = "#C47A55"
 
 [tool.flet.splash]
-# Warm oatmeal launch screen, matching the app (the app is light-only, so dark matches too)
-color = "#F7EFE3"
-dark_color = "#F7EFE3"
+# Launch screen colors. Android shows this before the app starts, so it can't know the
+# color scheme picked in the app; it follows the phone's dark mode instead.
+color = "#F7EFE3"       # Oatmeal background
+dark_color = "#171D26"  # Midnight background, when the phone is in dark mode
 
 [tool.flet.app]
 path = "src"
