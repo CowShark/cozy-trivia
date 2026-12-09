@@ -28,7 +28,8 @@ DEFAULT_SETTINGS = {
     "categories": list(CATEGORIES),  # categories left switched on
     "round_length": 10,
     "family_friendly": True,
-    "use_opentdb": True,      # also draw questions from Open Trivia DB
+    "source": "trivia_api",   # "trivia_api" (The Trivia API) or "opentdb" (Open Trivia DB)
+    "opentdb_category": 9,    # the one Open Trivia DB category to play (9 = General Knowledge)
     "theme": "oatmeal",       # colour theme, see THEMES in themes.py
 }
 

@@ -1,14 +1,16 @@
-"""The settings page: play mode, difficulty, categories, color scheme and history."""
+"""The settings page: play mode, question source, difficulty, categories, color scheme and history."""
 
 import random
 
 import flet as ft
 
+from opentdb import OTDB_CATEGORIES
 from storage import CATEGORIES
 from themes import THEMES, C
 from widgets import card, primary_button, quiet_button, section_label, segmented, text
 
 DIFF_LABELS = {"easy": "Easy", "medium": "Medium", "hard": "Hard", "mixed": "Mixed"}
+SOURCE_LABELS = {"trivia_api": "The Trivia API", "opentdb": "Open Trivia DB"}
 
 
 def show_settings(app):
@@ -47,6 +49,18 @@ def show_settings(app):
     def surprise(e):
         picks = random.sample(list(CATEGORIES), k=random.randint(2, 4))
         set_setting("categories", [c for c in CATEGORIES if c in picks], rebuild=True)
+
+    def on_source(e):
+        set_setting("source", e.control.selected[0], rebuild=True)
+
+    def pick_otdb(cid):
+        def handler(e):
+            set_setting("opentdb_category", cid, rebuild=True)
+        return handler
+
+    def otdb_surprise(e):
+        others = [c for c in OTDB_CATEGORIES if c != s["opentdb_category"]]
+        set_setting("opentdb_category", random.choice(others), rebuild=True)
 
     def pick_theme(key):
         def handler(e):
@@ -87,26 +101,27 @@ def show_settings(app):
             ),
         )
 
-    chips = [
-        ft.Chip(
+    def chip(label, selected, on_select, checkmark=True):
+        return ft.Chip(
             label=text(label, size=13),
-            selected=key in s["categories"],
-            on_select=toggle_category(key),
-            show_checkmark=True,
+            selected=selected,
+            on_select=on_select,
+            show_checkmark=checkmark,
             selected_color=C.ACCENT_SOFT,
             bgcolor=C.CARD,
             check_color=C.ACCENT,
             border_side=ft.BorderSide(1, C.LINE),
             shape=ft.RoundedRectangleBorder(radius=18),
         )
-        for key, label in CATEGORIES.items()
-    ]
+
+    opentdb = s["source"] == "opentdb"
+    chips = [chip(label, key in s["categories"], toggle_category(key)) for key, label in CATEGORIES.items()]
 
     warn = text("Pick at least one category to begin.", size=13, color=C.BAD, visible=False)
     start = primary_button("Start", app.start, icon=ft.Icons.PLAY_ARROW_ROUNDED, expand=True)
 
     def update_start():
-        empty = not s["categories"]
+        empty = not opentdb and not s["categories"]
         start.disabled = empty
         start.opacity = 0.5 if empty else 1
         warn.visible = empty
@@ -143,6 +158,23 @@ def show_settings(app):
             ft.Column(
                 spacing=12,
                 controls=[
+                    section_label("Questions from"),
+                    segmented(SOURCE_LABELS, s["source"], on_source),
+                    text(
+                        "About 5,000 questions, one category at a time. "
+                        "No hints, explanations or family-friendly filter."
+                        if opentdb
+                        else "About 8,000 questions across ten categories, with hints and explanations.",
+                        size=13,
+                        color=C.MUTED,
+                    ),
+                ],
+            )
+        ),
+        card(
+            ft.Column(
+                spacing=12,
+                controls=[
                     section_label("Difficulty"),
                     segmented(DIFF_LABELS, s["difficulty"], on_difficulty),
                     text("Mixed picks easy, medium and hard at random.", size=13, color=C.MUTED),
@@ -150,6 +182,30 @@ def show_settings(app):
             )
         ),
         card(
+            ft.Column(
+                spacing=12,
+                controls=[
+                    section_label("Category"),
+                    ft.Row(
+                        controls=[
+                            chip(label, cid == s["opentdb_category"], pick_otdb(cid), checkmark=False)
+                            for cid, label in OTDB_CATEGORIES.items()
+                        ],
+                        wrap=True,
+                        spacing=8,
+                        run_spacing=8,
+                    ),
+                    text(
+                        "Open Trivia DB serves one category at a time. Pick the one you'd like to play.",
+                        size=13,
+                        color=C.MUTED,
+                    ),
+                    quiet_button("Pick one at random", otdb_surprise, icon=ft.Icons.AUTO_AWESOME),
+                ],
+            )
+        )
+        if opentdb
+        else card(
             ft.Column(
                 spacing=12,
                 controls=[
@@ -199,21 +255,9 @@ def show_settings(app):
                         active_color=C.ACCENT,
                         label_text_style=ft.TextStyle(color=C.INK, size=14),
                         on_change=lambda e: set_setting("family_friendly", e.control.value),
-                    ),
-                    ft.Switch(
-                        label="Include questions from Open Trivia DB",
-                        value=s["use_opentdb"],
-                        active_color=C.ACCENT,
-                        label_text_style=ft.TextStyle(color=C.INK, size=14),
-                        on_change=lambda e: set_setting("use_opentdb", e.control.value),
-                    ),
-                    text(
-                        "Adds about 5,000 more questions. They have no hints or explanations, "
-                        "and the family-friendly filter doesn't apply to them.",
-                        size=13,
-                        color=C.MUTED,
-                    ),
-                    ft.Container(height=4),
+                    )
+                    if not opentdb
+                    else ft.Container(),
                     text(
                         (
                             f"You've seen {seen_count:,} question{'s' if seen_count != 1 else ''}. "

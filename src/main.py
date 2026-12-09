@@ -12,6 +12,13 @@ from trivia_api import OutOfQuestions, Question, TriviaError
 from widgets import card, primary_button, quiet_button, text
 
 
+def category_label(category: str) -> str:
+    """The Trivia API sends keys like "film_and_tv"; Open Trivia DB questions carry their name."""
+    if category in CATEGORIES:
+        return CATEGORIES[category]
+    return category.replace("_", " ").title() if "_" in category else category
+
+
 class CozyTrivia:
     def __init__(self, page: ft.Page):
         self.page = page
@@ -56,7 +63,7 @@ class CozyTrivia:
             )
         )
         # Open straight into endless play; settings are a back-press or tap away.
-        if self.s["categories"]:
+        if self.s["source"] == "opentdb" or self.s["categories"]:
             page.run_task(self.start, None, "endless")
         else:
             self.show_home()
@@ -142,7 +149,7 @@ class CozyTrivia:
         self.asked = 0
         self.score = 0
         # Keep the questions already fetched if the settings haven't changed.
-        wanted = (s["categories"], s["difficulty"], s["family_friendly"], s["use_opentdb"])
+        wanted = (s["source"], s["categories"], s["difficulty"], s["family_friendly"], s["opentdb_category"])
         if not (self.source and self.source.matches(*wanted)):
             self.source = QuestionSource(self.store, *wanted)
         await self.next_question()
@@ -197,7 +204,7 @@ class CozyTrivia:
         )
         tag = ft.Container(
             content=text(
-                f"{CATEGORIES.get(q.category, q.category.replace('_', ' ').title())} · {q.difficulty.title()}",
+                f"{category_label(q.category)} · {q.difficulty.title()}",
                 size=12,
                 color=C.ACCENT,
                 weight=ft.FontWeight.W_600,

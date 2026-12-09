@@ -2,7 +2,7 @@
 
 Its questions are under the Creative Commons Attribution-ShareAlike 4.0 licence,
 credited on the settings page. They have no hints or explanations, and Open Trivia DB
-has no family-friendly filter.
+has no family-friendly filter. It is used on its own, one category at a time.
 
 Open Trivia DB's "session tokens" remember what each token has been sent, so asking
 with the same token never returns a question twice. The token is kept in the Store so
@@ -18,35 +18,36 @@ from storage import Store
 from trivia_api import Question, TriviaError, get_json, text_key
 
 BASE_URL = "https://opentdb.com"
-BATCH_SIZE = 20  # each request covers one category, so smaller batches mix topics better
+BATCH_SIZE = 50  # the most it hands out per request
 MIN_GAP = 5.2  # seconds between requests: the server allows one every 5 seconds per IP
 
-# Open Trivia DB category id -> the app's category
-CATEGORY_MAP = {
-    9: "general_knowledge",       # General Knowledge
-    10: "arts_and_literature",    # Entertainment: Books
-    11: "film_and_tv",            # Entertainment: Film
-    12: "music",                  # Entertainment: Music
-    13: "arts_and_literature",    # Entertainment: Musicals & Theatres
-    14: "film_and_tv",            # Entertainment: Television
-    15: "sport_and_leisure",      # Entertainment: Video Games
-    16: "sport_and_leisure",      # Entertainment: Board Games
-    17: "science",                # Science & Nature
-    18: "science",                # Science: Computers
-    19: "science",                # Science: Mathematics
-    20: "society_and_culture",    # Mythology
-    21: "sport_and_leisure",      # Sports
-    22: "geography",              # Geography
-    23: "history",                # History
-    24: "society_and_culture",    # Politics
-    25: "arts_and_literature",    # Art
-    26: "society_and_culture",    # Celebrities
-    27: "science",                # Animals
-    28: "general_knowledge",      # Vehicles
-    29: "arts_and_literature",    # Entertainment: Comics
-    30: "science",                # Science: Gadgets
-    31: "film_and_tv",            # Entertainment: Japanese Anime & Manga
-    32: "film_and_tv",            # Entertainment: Cartoon & Animations
+# Open Trivia DB's own categories. It serves one category per request, so the app
+# plays one of these at a time rather than mixing them.
+OTDB_CATEGORIES = {
+    9: "General Knowledge",
+    10: "Books",
+    11: "Film",
+    12: "Music",
+    13: "Musicals & Theatre",
+    14: "Television",
+    15: "Video Games",
+    16: "Board Games",
+    17: "Science & Nature",
+    18: "Computers",
+    19: "Mathematics",
+    20: "Mythology",
+    21: "Sports",
+    22: "Geography",
+    23: "History",
+    24: "Politics",
+    25: "Art",
+    26: "Celebrities",
+    27: "Animals",
+    28: "Vehicles",
+    29: "Comics",
+    30: "Gadgets",
+    31: "Anime & Manga",
+    32: "Cartoons & Animation",
 }
 
 _last_call = 0.0
@@ -84,13 +85,13 @@ class OpenTDBProvider:
 
     name = "Open Trivia DB"
 
-    def __init__(self, store: Store, categories: list[str], difficulties: list[str]):
+    def __init__(self, store: Store, category_id: int, difficulties: list[str]):
         self.store = store
-        wanted = set(categories)
         # Ask by difficulty only when one is picked; "mixed" asks for any difficulty.
         diff = difficulties[0] if len(difficulties) == 1 else None
         # (category id, difficulty) -> batch size to ask for; dropped once used up
-        self.live = {(cid, diff): BATCH_SIZE for cid, cat in CATEGORY_MAP.items() if cat in wanted}
+        self.live = {(category_id, diff): BATCH_SIZE} if category_id in OTDB_CATEGORIES else {}
+        self._first = True
 
     @property
     def dry(self) -> bool:
@@ -126,14 +127,21 @@ class OpenTDBProvider:
         if diff:
             params["difficulty"] = diff
 
-        data = _call("/api.php", {**params, "token": self._token()})
+        if self._first:
+            # The first request goes without a token, so the first question arrives
+            # without waiting out the gap after a token request. Questions already seen
+            # are filtered out on the device anyway; later requests use the token.
+            self._first = False
+            data = _call("/api.php", params)
+        else:
+            data = _call("/api.php", {**params, "token": self._token()})
         code = data.get("response_code")
         if code == 3:  # token unknown or expired: get a new one and ask again
             data = _call("/api.php", {**params, "token": self._token(renew=True)})
             code = data.get("response_code")
 
         if code == 1:  # fewer left than asked for: ask for fewer next time
-            smaller = {BATCH_SIZE: 5, 5: 1}.get(self.live[combo])
+            smaller = {BATCH_SIZE: 10, 10: 1}.get(self.live[combo])
             if smaller:
                 self.live[combo] = smaller
             else:
@@ -154,7 +162,7 @@ class OpenTDBProvider:
                 out.append(Question.make(
                     id="otdb:" + text_key(text),
                     text=text,
-                    category=CATEGORY_MAP[cid],
+                    category=OTDB_CATEGORIES[cid],
                     difficulty=_unquote(d["difficulty"]),
                     correct=_unquote(d["correct_answer"]),
                     wrong=[_unquote(a) for a in d["incorrect_answers"]],

@@ -1,7 +1,7 @@
 # Cozy Trivia
 
 A calm trivia pastime for Android, written in Python with [Flet](https://flet.dev).
-Questions come from [The Trivia API](https://the-trivia-api.com) and [Open Trivia DB](https://opentdb.com) (both free, no key needed).
+Questions come from [The Trivia API](https://the-trivia-api.com) or [Open Trivia DB](https://opentdb.com) (both free, no key needed).
 
 ## Features
 - Opens straight into **Endless** mode (no score, stop any time). **Round** mode offers 5, 10 or 20 questions with a score.
@@ -10,8 +10,9 @@ Questions come from [The Trivia API](https://the-trivia-api.com) and [Open Trivi
 - **No repeats.** Every question shown is recorded on the device, and seen questions are filtered out.
   When every question for your settings has been used, the app says so. "Forget my history" starts fresh.
 - Hints before answering and explanations after, when the API has them.
-- Family-friendly filter (on by default). It applies to The Trivia API; Open Trivia DB has no such filter.
-- Open Trivia DB can be switched off in settings. Its questions have no hints or explanations.
+- Family-friendly filter (on by default).
+- Choose the question source in settings. The Trivia API (the default) mixes ten categories, with hints and explanations.
+  Open Trivia DB plays one of its 24 categories at a time, with no hints, explanations or family-friendly filter.
 - Eight color schemes, including two dark ones.
 - Android back button asks whether to quit or open settings; the menu key opens settings.
 
@@ -21,9 +22,9 @@ src/main.py           start-up, Android buttons, question and end screens
 src/settings_page.py  the settings page
 src/widgets.py        small UI building blocks shared by the screens
 src/themes.py         color schemes
-src/questions.py      mixes the sources and makes sure no question repeats
+src/questions.py      hands out questions from the chosen source; makes sure none repeats
 src/trivia_api.py     The Trivia API client, and the Question type
-src/opentdb.py        Open Trivia DB client and its category mapping
+src/opentdb.py        Open Trivia DB client and its categories
 src/storage.py        settings and seen-question history (JSON in the app's private storage)
 src/assets/icon.png   app icon, drawn by tools/make_icon.py
 pyproject.toml        Flet build settings (app name, package id, INTERNET permission)

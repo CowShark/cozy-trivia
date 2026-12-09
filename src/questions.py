@@ -1,8 +1,8 @@
-"""Mixes questions from every source and makes sure none is shown twice.
+"""Hands out questions from the chosen source and makes sure none is shown twice.
 
 Repeats are prevented on the device: every question shown is recorded in the Store,
-both by id and by a fingerprint of its wording, so the same question coming from two
-different sources is also caught.
+both by id and by a fingerprint of its wording, so a question already seen from one
+source is also skipped if the other source offers it.
 """
 
 import random
@@ -22,23 +22,24 @@ TOP_UP_TO = 20           # ...and aim to have at least this many ready
 class QuestionSource:
     """Hands out unseen questions for one set of settings, fetching more as needed."""
 
-    def __init__(self, store: Store, categories: list[str], difficulty: str,
-                 family_friendly: bool, use_opentdb: bool):
+    def __init__(self, store: Store, source: str, categories: list[str], difficulty: str,
+                 family_friendly: bool, opentdb_category: int):
         self.store = store
-        self.settings = (list(categories), difficulty, family_friendly, use_opentdb)
+        self.settings = (source, list(categories), difficulty, family_friendly, opentdb_category)
         difficulties = DIFFICULTIES if difficulty == "mixed" else [difficulty]
-        # The Trivia API comes first: it answers fastest, so it serves the first question.
-        self.providers = [TriviaAPIProvider(store, list(categories), difficulties, family_friendly)]
-        if use_opentdb:
-            self.providers.append(OpenTDBProvider(store, list(categories), difficulties))
+        if source == "opentdb":
+            self.providers = [OpenTDBProvider(store, opentdb_category, difficulties)]
+        else:
+            self.providers = [TriviaAPIProvider(store, list(categories), difficulties, family_friendly)]
         self._empty = {p: 0 for p in self.providers}
         self._fetched: set = set()  # sources asked at least once
         self.buffer: deque[Question] = deque()
         self._lock = threading.Lock()  # one fetch at a time
 
-    def matches(self, categories, difficulty, family_friendly, use_opentdb) -> bool:
+    def matches(self, *settings) -> bool:
         """True if this source was made for the same settings, so its buffer can be reused."""
-        return self.settings == (list(categories), difficulty, family_friendly, use_opentdb)
+        source, categories, *rest = settings
+        return self.settings == (source, list(categories), *rest)
 
     def ready(self) -> bool:
         """True if a question can be handed out right away, with no network wait."""
