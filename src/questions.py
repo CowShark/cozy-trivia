@@ -3,6 +3,8 @@
 Repeats are prevented on the device: every question shown is recorded in the Store,
 both by id and by a fingerprint of its wording, so a question already seen from one
 source is also skipped if the other source offers it.
+
+With no connection, questions come from the pack saved on the phone (offline.py).
 """
 
 import random
@@ -10,6 +12,7 @@ import threading
 import time
 from collections import deque
 
+from offline import OfflinePack
 from opentdb import OpenTDBProvider
 from storage import DIFFICULTIES, Store
 from trivia_api import OutOfQuestions, Question, TriviaAPIProvider, TriviaError
@@ -17,16 +20,21 @@ from trivia_api import OutOfQuestions, Question, TriviaAPIProvider, TriviaError
 MAX_EMPTY_FETCHES = 12   # a source with nothing new this many times in a row is used up
 LOW_WATER = 10           # start fetching more in the background below this many ready
 TOP_UP_TO = 20           # ...and aim to have at least this many ready
+OFFLINE_FOR = 30         # after a network failure, use the saved pack for this many seconds
 
 
 class QuestionSource:
     """Hands out unseen questions for one set of settings, fetching more as needed."""
 
     def __init__(self, store: Store, source: str, categories: list[str], difficulty: str,
-                 family_friendly: bool, opentdb_category: int):
+                 family_friendly: bool, opentdb_category: int, offline: OfflinePack | None = None):
         self.store = store
+        self.offline = offline
+        self._offline_until = 0.0  # skip the network until then: it just failed
         self.settings = (source, list(categories), difficulty, family_friendly, opentdb_category)
         difficulties = DIFFICULTIES if difficulty == "mixed" else [difficulty]
+        self.difficulties = difficulties
+        self.categories = [] if source == "opentdb" else list(categories)
         if source == "opentdb":
             self.providers = [OpenTDBProvider(store, opentdb_category, difficulties)]
         else:
@@ -110,8 +118,13 @@ class QuestionSource:
         """
         low = len(self.buffer) < LOW_WATER
         unasked = any(p not in self._fetched and not p.dry for p in self.providers)
-        if not (low or unasked) or not self._lock.acquire(blocking=False):
-            return  # plenty left from every source, or a fetch is already under way
+        if (low or unasked) and self._lock.acquire(blocking=False):
+            self._top_up_buffer(low)
+        # (otherwise plenty is left from every source, or a fetch is already under way)
+        if self.offline is not None and time.monotonic() >= self._offline_until:
+            self.offline.fill()  # keep the saved pack topped up while online
+
+    def _top_up_buffer(self, low: bool):
         try:
             # Running low: fill up. Otherwise just one batch from a source not asked yet.
             self._refill(want=TOP_UP_TO if low else len(self.buffer) + 1)
@@ -122,10 +135,28 @@ class QuestionSource:
 
     def next(self) -> Question:
         """Blocking: returns the next unseen question and records it as seen."""
+        q = None
         if not self.buffer:
             with self._lock:  # waits for a background top-up if one is running
                 if not self.buffer:
-                    self._refill(want=10)
-        q = self.buffer.popleft()
+                    q = self._from_network_or_pack()
+        q = q or self.buffer.popleft()
         self.store.mark_seen(q.id, q.category, q.difficulty, q.key)
         return q
+
+    def _from_network_or_pack(self) -> Question | None:
+        """Fills the buffer from the network, or returns a saved question if that fails."""
+        if self.offline is not None and time.monotonic() < self._offline_until:
+            q = self.offline.take(self.categories, self.difficulties)
+            if q:
+                return q
+        try:
+            self._refill(want=10)
+            self._offline_until = 0.0
+            return None
+        except TriviaError:
+            q = self.offline.take(self.categories, self.difficulties) if self.offline is not None else None
+            if not q:
+                raise
+            self._offline_until = time.monotonic() + OFFLINE_FOR
+            return q

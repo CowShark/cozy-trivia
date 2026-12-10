@@ -53,6 +53,7 @@ class Question:
     answers: list[str]
     hint: str | None
     explanation: str | None
+    offline: bool = False  # came from the pack saved on the phone (see offline.py)
 
     @property
     def key(self) -> str:

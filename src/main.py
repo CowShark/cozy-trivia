@@ -4,6 +4,7 @@ import asyncio
 
 import flet as ft
 
+from offline import OfflinePack
 from questions import QuestionSource
 from settings_page import show_settings
 from storage import CATEGORIES, Store
@@ -24,6 +25,7 @@ class CozyTrivia:
         self.page = page
         self.store = Store()
         self.source: QuestionSource | None = None
+        self.offline = OfflinePack(self.store)  # questions saved for when there's no connection
         # per-run state
         self.mode = "round"
         self.asked = 0
@@ -154,7 +156,7 @@ class CozyTrivia:
         # Keep the questions already fetched if the settings haven't changed.
         wanted = (s["source"], s["categories"], s["difficulty"], s["family_friendly"], s["opentdb_category"])
         if not (self.source and self.source.matches(*wanted)):
-            self.source = QuestionSource(self.store, *wanted)
+            self.source = QuestionSource(self.store, *wanted, offline=self.offline)
         await self.next_question()
 
     def show_loading(self):
@@ -216,11 +218,18 @@ class CozyTrivia:
             border_radius=14,
             padding=ft.Padding.symmetric(horizontal=12, vertical=6),
         )
-        right = (
-            text(f"{self.asked} of {self.s['round_length']}", size=13, color=C.MUTED)
-            if self.mode == "round"
-            else text("Endless", size=13, color=C.MUTED)
-        )
+        if self.mode == "round":
+            right = text(f"{self.asked} of {self.s['round_length']}", size=13, color=C.MUTED)
+        elif q.offline:
+            # No connection: this one came from the questions saved on the phone.
+            right = ft.Row(
+                spacing=4,
+                tight=True,
+                controls=[ft.Icon(ft.Icons.CLOUD_OFF_ROUNDED, size=14, color=C.MUTED),
+                          text("Offline", size=13, color=C.MUTED)],
+            )
+        else:
+            right = text("Endless", size=13, color=C.MUTED)
         return ft.Row(
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
