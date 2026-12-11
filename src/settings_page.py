@@ -1,4 +1,4 @@
-"""The settings page: play mode, question source, difficulty, categories, color scheme and history."""
+"""The settings page: play mode, question source, difficulty, categories, color scheme, saved questions and history."""
 
 import random
 
@@ -128,6 +128,7 @@ def show_settings(app):
         app.page.update()
 
     seen_count = len(app.store.seen)
+    saved_count = len(app.store.saved)
 
     app.show(
         ft.Column(
@@ -242,6 +243,21 @@ def show_settings(app):
                         ft.Row(spacing=4, controls=[swatch(k, THEMES[k]) for k in keys])
                         for keys in (list(THEMES)[i : i + 4] for i in range(0, len(THEMES), 4))
                     ],
+                ],
+            )
+        ),
+        card(
+            ft.Column(
+                spacing=6,
+                controls=[
+                    section_label("Saved questions"),
+                    text(
+                        f"{saved_count} saved." if saved_count
+                        else "Tap the star after answering to keep a question you liked.",
+                        size=13,
+                        color=C.MUTED,
+                    ),
+                    quiet_button("See saved questions", app.show_saved, icon=ft.Icons.STAR_ROUNDED),
                 ],
             )
         ),

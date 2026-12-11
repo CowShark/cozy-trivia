@@ -1,8 +1,9 @@
-"""Saves settings and the list of questions already seen, as a JSON file on the device."""
+"""Saves settings, the questions already seen and the ones starred to keep, as a JSON file on the device."""
 
 import json
 import os
 import threading
+import time
 from pathlib import Path
 
 _save_lock = threading.Lock()
@@ -21,6 +22,13 @@ CATEGORIES = {
 }
 
 DIFFICULTIES = ["easy", "medium", "hard"]
+
+
+def category_label(category: str) -> str:
+    """The Trivia API sends keys like "film_and_tv"; Open Trivia DB questions carry their name."""
+    if category in CATEGORIES:
+        return CATEGORIES[category]
+    return category.replace("_", " ").title() if "_" in category else category
 
 DEFAULT_SETTINGS = {
     "mode": "endless",        # "round" (scored) or "endless" (no score)
@@ -53,6 +61,9 @@ class Store:
         self.seen_keys: set[str] = set()
         # small bits of state for the question sources, e.g. Open Trivia DB's token
         self.state: dict = {}
+        # questions starred to keep, oldest first: id, text, correct, category, difficulty,
+        # explanation, saved_at. "Forget my history" leaves these alone.
+        self.saved: list[dict] = []
         self._load()
 
     def _load(self):
@@ -68,11 +79,15 @@ class Store:
         self.seen = {k: v for k, v in data.get("seen", {}).items() if isinstance(v, list) and len(v) >= 2}
         self.seen_keys = {v[2] for v in self.seen.values() if len(v) >= 3}
         self.state = data.get("state", {}) if isinstance(data.get("state"), dict) else {}
+        saved = data.get("saved", [])
+        self.saved = [d for d in saved if isinstance(d, dict) and {"id", "text", "correct"} <= set(d)] \
+            if isinstance(saved, list) else []
 
     def save(self):
         # One save at a time: questions can be marked seen from a background thread.
         with _save_lock:
-            data = json.dumps({"settings": self.settings, "seen": dict(self.seen), "state": dict(self.state)})
+            data = json.dumps({"settings": self.settings, "seen": dict(self.seen),
+                               "state": dict(self.state), "saved": list(self.saved)})
             tmp = self.path.with_name(f"{self.path.stem}.{os.getpid()}.{threading.get_ident()}.tmp")
             tmp.write_text(data, encoding="utf-8")
             os.replace(tmp, self.path)
@@ -80,6 +95,22 @@ class Store:
     def mark_seen(self, question_id: str, category: str, difficulty: str, key: str):
         self.seen[question_id] = [category, difficulty, key]
         self.seen_keys.add(key)
+        self.save()
+
+    def is_saved(self, question_id: str) -> bool:
+        return any(d["id"] == question_id for d in self.saved)
+
+    def save_question(self, q):
+        """Star a question (a trivia_api.Question) to find it again later."""
+        if not self.is_saved(q.id):
+            self.saved.append({
+                "id": q.id, "text": q.text, "correct": q.correct, "category": q.category,
+                "difficulty": q.difficulty, "explanation": q.explanation, "saved_at": int(time.time()),
+            })
+            self.save()
+
+    def unsave_question(self, question_id: str):
+        self.saved = [d for d in self.saved if d["id"] != question_id]
         self.save()
 
     def seen_matching(self, categories: list[str], difficulties: list[str], owns=lambda qid: True) -> int:

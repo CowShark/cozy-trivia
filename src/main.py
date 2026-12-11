@@ -6,18 +6,12 @@ import flet as ft
 
 from offline import OfflinePack
 from questions import QuestionSource
+from saved_page import show_saved
 from settings_page import show_settings
-from storage import CATEGORIES, Store
+from storage import Store, category_label
 from themes import C
 from trivia_api import OutOfQuestions, Question, TriviaError
 from widgets import card, primary_button, quiet_button, text
-
-
-def category_label(category: str) -> str:
-    """The Trivia API sends keys like "film_and_tv"; Open Trivia DB questions carry their name."""
-    if category in CATEGORIES:
-        return CATEGORIES[category]
-    return category.replace("_", " ").title() if "_" in category else category
 
 
 class CozyTrivia:
@@ -47,6 +41,7 @@ class CozyTrivia:
         # Android menu key (on phones that still have one) opens settings.
         page.on_keyboard_event = self.on_key
         self.on_settings = False
+        self.on_saved = False  # the saved questions page, reached from settings
         self.back_dialog: ft.AlertDialog | None = None
 
         self.body = ft.Column(spacing=16, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
@@ -94,6 +89,10 @@ class CozyTrivia:
         root = self.page.views[0]
         if self.back_dialog is not None:  # already asking
             await root.confirm_pop(False)
+            return
+        if self.on_saved:  # back from the saved questions goes to settings
+            await root.confirm_pop(False)
+            self.show_home()
             return
 
         def answer(should_quit, then=None):
@@ -144,12 +143,19 @@ class CozyTrivia:
     # ---- settings ---------------------------------------------------------------
     def show_home(self, e=None):
         self.on_settings = True
+        self.on_saved = False
         show_settings(self)
+
+    def show_saved(self, e=None):
+        self.on_settings = False
+        self.on_saved = True
+        show_saved(self)
 
     # ---- playing ----------------------------------------------------------------
     async def start(self, e=None, mode=None):
         s = self.s
         self.on_settings = False
+        self.on_saved = False
         self.mode = mode or s["mode"]
         self.asked = 0
         self.score = 0
@@ -325,12 +331,41 @@ class CozyTrivia:
             self.hint_area.controls = []
 
         last = self.mode == "round" and self.asked >= self.s["round_length"]
-        buttons = [primary_button("See how it went" if last else "Next question", self.next_question, expand=True)]
+        buttons = [
+            self.star_button(q),
+            primary_button("See how it went" if last else "Next question", self.next_question, expand=True),
+        ]
 
         self.after_area.controls = [ft.Row(controls=buttons)]
         if q.explanation:
             self.after_area.controls.insert(0, card(text(q.explanation, size=14, color=C.MUTED), padding=18))
         self.page.update()
+
+    def star_button(self, q):
+        """A star to keep this question; tap again to let it go."""
+        def toggle(e):
+            if self.store.is_saved(q.id):
+                self.store.unsave_question(q.id)
+            else:
+                self.store.save_question(q)
+            e.control.selected = self.store.is_saved(q.id)
+            e.control.tooltip = "Saved" if e.control.selected else "Save this question"
+            self.page.update()
+
+        saved = self.store.is_saved(q.id)
+        return ft.IconButton(
+            icon=ft.Icons.STAR_BORDER_ROUNDED,
+            selected_icon=ft.Icons.STAR_ROUNDED,
+            selected=saved,
+            icon_color=C.ACCENT,
+            selected_icon_color=C.ACCENT,
+            icon_size=26,
+            width=52,
+            height=52,
+            tooltip="Saved" if saved else "Save this question",
+            on_click=toggle,
+            style=ft.ButtonStyle(bgcolor=C.ACCENT_SOFT, shape=ft.CircleBorder()),
+        )
 
     # ---- endings ----------------------------------------------------------------
     def show_results(self):
