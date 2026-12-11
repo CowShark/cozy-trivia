@@ -253,7 +253,7 @@ def show_settings(app):
                     section_label("Saved questions"),
                     text(
                         f"{saved_count} saved." if saved_count
-                        else "Tap the star after answering to keep a question you liked.",
+                        else "After answering, tap “Save this question” to keep one you liked.",
                         size=13,
                         color=C.MUTED,
                     ),

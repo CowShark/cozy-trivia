@@ -13,7 +13,7 @@ Questions come from [The Trivia API](https://the-trivia-api.com) or [Open Trivia
 - Family-friendly filter (on by default).
 - Choose the question source in settings. The Trivia API (the default) mixes ten categories, with hints and explanations.
   Open Trivia DB plays one of its 24 categories at a time, with no hints, explanations or family-friendly filter.
-- **Saved questions.** After answering, tap the star to keep a question. Find them under Saved questions in settings.
+- **Saved questions.** After answering, tap "Save this question" to keep it. Find them under Saved questions in settings.
 - **Works offline.** While online, about 400 family-friendly questions are saved on the phone in the background.
   With no connection, questions come from that pack (matching your settings when it can), marked "Offline".
 - Eight color schemes, including two dark ones.

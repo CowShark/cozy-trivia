@@ -87,7 +87,7 @@ def show_saved(app):
                         ft.Icon(ft.Icons.STAR_BORDER_ROUNDED, color=C.ACCENT, size=40),
                         text("Nothing saved yet", size=18, weight=ft.FontWeight.BOLD),
                         text(
-                            "After answering a question, tap the star beside Next question to keep it here.",
+                            "After answering a question, tap “Save this question” to keep it here.",
                             size=14,
                             color=C.MUTED,
                             align=ft.TextAlign.CENTER,

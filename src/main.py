@@ -331,41 +331,34 @@ class CozyTrivia:
             self.hint_area.controls = []
 
         last = self.mode == "round" and self.asked >= self.s["round_length"]
-        buttons = [
-            self.star_button(q),
-            primary_button("See how it went" if last else "Next question", self.next_question, expand=True),
-        ]
+        next_button = primary_button("See how it went" if last else "Next question", self.next_question, expand=True)
 
-        self.after_area.controls = [ft.Row(controls=buttons)]
+        self.after_area.controls = [self.star_button(q)]
         if q.explanation:
-            self.after_area.controls.insert(0, card(text(q.explanation, size=14, color=C.MUTED), padding=18))
+            self.after_area.controls.append(card(text(q.explanation, size=14, color=C.MUTED), padding=18))
+        self.after_area.controls.append(ft.Row(controls=[next_button]))
         self.page.update()
 
     def star_button(self, q):
-        """A star to keep this question; tap again to let it go."""
+        """A quiet "Save this question" button with a star; tap again to let it go.
+
+        It sits above the fun fact, well away from Next question, so it's hard to hit by mistake.
+        """
+        def look(saved):
+            return (ft.Icons.STAR_ROUNDED if saved else ft.Icons.STAR_BORDER_ROUNDED,
+                    "Saved" if saved else "Save this question")
+
         def toggle(e):
             if self.store.is_saved(q.id):
                 self.store.unsave_question(q.id)
             else:
                 self.store.save_question(q)
-            e.control.selected = self.store.is_saved(q.id)
-            e.control.tooltip = "Saved" if e.control.selected else "Save this question"
+            button.icon, button.content.value = look(self.store.is_saved(q.id))
             self.page.update()
 
-        saved = self.store.is_saved(q.id)
-        return ft.IconButton(
-            icon=ft.Icons.STAR_BORDER_ROUNDED,
-            selected_icon=ft.Icons.STAR_ROUNDED,
-            selected=saved,
-            icon_color=C.ACCENT,
-            selected_icon_color=C.ACCENT,
-            icon_size=26,
-            width=52,
-            height=52,
-            tooltip="Saved" if saved else "Save this question",
-            on_click=toggle,
-            style=ft.ButtonStyle(bgcolor=C.ACCENT_SOFT, shape=ft.CircleBorder()),
-        )
+        icon, label = look(self.store.is_saved(q.id))
+        button = quiet_button(label, toggle, icon=icon)
+        return ft.Row(controls=[button])
 
     # ---- endings ----------------------------------------------------------------
     def show_results(self):
