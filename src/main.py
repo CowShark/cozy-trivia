@@ -6,6 +6,7 @@ import flet as ft
 
 from offline import OfflinePack
 from questions import QuestionSource
+from about_page import show_about
 from saved_page import show_saved
 from settings_page import show_settings
 from storage import Store, category_label
@@ -41,7 +42,7 @@ class CozyTrivia:
         # Android menu key (on phones that still have one) opens settings.
         page.on_keyboard_event = self.on_key
         self.on_settings = False
-        self.on_saved = False  # the saved questions page, reached from settings
+        self.on_subpage = False  # the saved questions or About page, both reached from settings
         self.back_dialog: ft.AlertDialog | None = None
 
         self.body = ft.Column(spacing=16, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
@@ -90,7 +91,7 @@ class CozyTrivia:
         if self.back_dialog is not None:  # already asking
             await root.confirm_pop(False)
             return
-        if self.on_saved:  # back from the saved questions goes to settings
+        if self.on_subpage:  # back from saved questions or About goes to settings
             await root.confirm_pop(False)
             self.show_home()
             return
@@ -143,19 +144,24 @@ class CozyTrivia:
     # ---- settings ---------------------------------------------------------------
     def show_home(self, e=None):
         self.on_settings = True
-        self.on_saved = False
+        self.on_subpage = False
         show_settings(self)
 
     def show_saved(self, e=None):
         self.on_settings = False
-        self.on_saved = True
+        self.on_subpage = True
         show_saved(self)
+
+    def show_about(self, e=None):
+        self.on_settings = False
+        self.on_subpage = True
+        show_about(self)
 
     # ---- playing ----------------------------------------------------------------
     async def start(self, e=None, mode=None):
         s = self.s
         self.on_settings = False
-        self.on_saved = False
+        self.on_subpage = False
         self.mode = mode or s["mode"]
         self.asked = 0
         self.score = 0

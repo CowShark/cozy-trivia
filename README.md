@@ -16,6 +16,7 @@ Questions come from [The Trivia API](https://the-trivia-api.com) or [Open Trivia
 - **Saved questions** (off by default). Switch on "Show the save button" in settings, then tap "Save this question" after answering to keep one. They are listed under Saved questions in settings.
 - **Works offline.** While online, about 400 family-friendly questions are saved on the phone in the background.
   With no connection, questions come from that pack (matching your settings when it can), marked "Offline".
+- An About page (from settings) with the version, credits and license.
 - Eight color schemes, including two dark ones.
 - Android back button asks whether to quit or open settings; the menu key opens settings.
 
@@ -24,6 +25,7 @@ Questions come from [The Trivia API](https://the-trivia-api.com) or [Open Trivia
 src/main.py           start-up, Android buttons, question and end screens
 src/settings_page.py  the settings page
 src/saved_page.py     the saved (starred) questions
+src/about_page.py     the About page: version, credits, privacy, license
 src/widgets.py        small UI building blocks shared by the screens
 src/themes.py         color schemes
 src/questions.py      hands out questions from the chosen source; makes sure none repeats

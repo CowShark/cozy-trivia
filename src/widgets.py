@@ -59,3 +59,12 @@ def segmented(options: dict, selected: str, on_change):
             side=ft.BorderSide(1, C.LINE),
         ),
     )
+
+
+def link_span(label, url):
+    """A tappable link inside an ft.Text's spans."""
+    return ft.TextSpan(
+        label,
+        url=url,
+        style=ft.TextStyle(color=C.ACCENT, weight=ft.FontWeight.W_600, decoration=ft.TextDecoration.UNDERLINE),
+    )
