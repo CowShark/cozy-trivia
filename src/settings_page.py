@@ -251,13 +251,24 @@ def show_settings(app):
                 spacing=6,
                 controls=[
                     section_label("Saved questions"),
+                    ft.Switch(
+                        label="Show the save button",
+                        value=s["save_button"],
+                        active_color=C.ACCENT,
+                        label_text_style=ft.TextStyle(color=C.INK, size=14),
+                        on_change=lambda e: set_setting("save_button", e.control.value, rebuild=True),
+                    ),
                     text(
                         f"{saved_count} saved." if saved_count
-                        else "After answering, tap “Save this question” to keep one you liked.",
+                        else "After answering, tap “Save this question” to keep one you liked."
+                        if s["save_button"]
+                        else "Turn this on to keep questions you liked.",
                         size=13,
                         color=C.MUTED,
                     ),
-                    quiet_button("See saved questions", app.show_saved, icon=ft.Icons.STAR_ROUNDED),
+                    quiet_button("See saved questions", app.show_saved, icon=ft.Icons.STAR_ROUNDED)
+                    if s["save_button"] or saved_count
+                    else ft.Container(),
                 ],
             )
         ),

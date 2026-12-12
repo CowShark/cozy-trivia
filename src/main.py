@@ -333,7 +333,8 @@ class CozyTrivia:
         last = self.mode == "round" and self.asked >= self.s["round_length"]
         next_button = primary_button("See how it went" if last else "Next question", self.next_question, expand=True)
 
-        self.after_area.controls = [self.star_button(q)]
+        # The save button can be switched off in settings, to keep the screen roomier.
+        self.after_area.controls = [self.star_button(q)] if self.s["save_button"] else []
         if q.explanation:
             self.after_area.controls.append(card(text(q.explanation, size=14, color=C.MUTED), padding=18))
         self.after_area.controls.append(ft.Row(controls=[next_button]))
