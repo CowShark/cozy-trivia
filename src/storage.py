@@ -39,7 +39,7 @@ DEFAULT_SETTINGS = {
     "source": "trivia_api",   # "trivia_api" (The Trivia API) or "opentdb" (Open Trivia DB)
     "opentdb_category": 9,    # the one Open Trivia DB category to play (9 = General Knowledge)
     "theme": "oatmeal",       # colour theme, see THEMES in themes.py
-    "save_button": True,      # show "Save this question" after answering
+    "save_button": False,     # show "Save this question" after answering (off until switched on)
 }
 
 
