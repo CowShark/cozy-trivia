@@ -7,7 +7,7 @@ import flet as ft
 from opentdb import OTDB_CATEGORIES
 from storage import CATEGORIES
 from themes import THEMES, C
-from widgets import card, link_span, primary_button, quiet_button, section_label, segmented, text
+from widgets import card, primary_button, quiet_button, section_label, segmented, text
 
 DIFF_LABELS = {"easy": "Easy", "medium": "Medium", "hard": "Hard", "mixed": "Mixed"}
 SOURCE_LABELS = {"trivia_api": "The Trivia API", "opentdb": "Open Trivia DB"}
@@ -303,10 +303,6 @@ def show_settings(app):
         ),
         warn,
         ft.Row(controls=[start]),
-        ft.Row(
-            alignment=ft.MainAxisAlignment.CENTER,
-            controls=[quiet_button("About Cozy Trivia", app.show_about, icon=ft.Icons.INFO_OUTLINE_ROUNDED)],
-        ),
         ft.Text(
             text_align=ft.TextAlign.CENTER,
             size=12,
@@ -323,6 +319,14 @@ def show_settings(app):
         ),
     )
     update_start()
+
+
+def link_span(label, url):
+    return ft.TextSpan(
+        label,
+        url=url,
+        style=ft.TextStyle(color=C.ACCENT, weight=ft.FontWeight.W_600, decoration=ft.TextDecoration.UNDERLINE),
+    )
 
 
 def confirm_forget(app):
